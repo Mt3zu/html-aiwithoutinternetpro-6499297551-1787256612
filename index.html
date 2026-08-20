@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مساعدي الذكي</title>
+<style>
+  :root{
+    --bg:#0f0f10;
+    --bg-side:#171718;
+    --bg-msg-user:#2f2f31;
+    --bg-msg-bot:#171718;
+    --border:#2a2a2c;
+    --text:#e9e9ea;
+    --text-dim:#9a9a9d;
+    --accent:#10a37f;
+    --accent-hover:#0d8c6d;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:'Segoe UI', Tahoma, Arial, sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    display:flex;
+    overflow:hidden;
+  }
+  #sidebar{
+    width:260px;
+    background:var(--bg-side);
+    border-left:1px solid var(--border);
+    display:flex;
+    flex-direction:column;
+    padding:10px;
+    flex-shrink:0;
+    transition:margin-right .2s ease;
+  }
+  #sidebar.hidden{ margin-right:-260px; }
+  .new-chat-btn{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:12px;
+    border:1px solid var(--border);
+    border-radius:8px;
+    color:var(--text);
+    background:transparent;
+    cursor:pointer;
+    font-size:14px;
+    transition:background .15s;
+  }
+  .new-chat-btn:hover{ background:#232324; }
+  #history{
+    margin-top:14px;
+    flex:1;
+    overflow-y:auto;
+  }
+  .history-item{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:10px 12px;
+    border-radius:8px;
+    font-size:13px;
+    color:var(--text-dim);
+    cursor:pointer;
+    white-space:nowrap;
+    overflow:hidden;
+    margin-bottom:2px;
+    gap:6px;
+  }
+  .history-item span.title{
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .history-item:hover, .history-item.active{
+    background:#232324;
+    color:var(--text);
+  }
+  .del-btn{
+    opacity:0;
+    color:var(--text-dim);
+    font-size:14px;
+    flex-shrink:0;
+  }
+  .history-item:hover .del-btn{ opacity:1; }
+  .del-btn:hover{ color:#e05252; }
+  .sidebar-footer{
+    border-top:1px solid var(--border);
+    padding-top:10px;
+    font-size:12px;
+    color:var(--text-dim);
+    text-align:center;
+  }
+
+  #main{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    height:100%;
+    position:relative;
+  }
+  #topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:10px 16px;
+    border-bottom:1px solid var(--border);
+  }
+  #toggleSidebar{
+    background:none;
+    border:none;
+    color:var(--text);
+    font-size:20px;
+    cursor:pointer;
+    padding:6px 10px;
+    border-radius:6px;
+  }
+  #toggleSidebar:hover{ background:#232324; }
+  #topbar h1{
+    font-size:15px;
+    font-weight:600;
+    color:var(--text-dim);
+  }
+  #themeBtn{
+    background:none;
+    border:1px solid var(--border);
+    color:var(--text);
+    font-size:14px;
+    cursor:pointer;
+    padding:6px 12px;
+    border-radius:8px;
+  }
+  #themeBtn:hover{ background:#232324; }
+
+  #chatWindow{
+    flex:1;
+    overflow-y:auto;
+    padding:20px 0 10px;
+  }
+  .msg-row{
+    display:flex;
+    padding:18px 15%;
+    gap:14px;
+    animation:fadeIn .25s ease;
+  }
+  @media (max-width:900px){
+    .msg-row{ padding:16px 5%; }
+  }
+  @keyframes fadeIn{
+    from{opacity:0; transform:translateY(6px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+  .msg-row.user{ background:var(--bg-msg-user); }
+  .msg-row.bot{ background:var(--bg-msg-bot); }
+  .avatar{
+    width:30px; height:30px;
+    border-radius:6px;
+    flex-shrink:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:15px;
+    font-weight:bold;
+  }
+  .avatar.user{ background:#5c5c60; }
+  .avatar.bot{ background:var(--accent); }
+  .msg-content{
+    flex:1;
+    line-height:1.8;
+    font-size:15px;
+    white-space:pre-wrap;
+    word-wrap:break-word;
+    padding-top:3px;
+  }
+  .msg-actions{
+    display:flex;
+    gap:10px;
+    margin-top:8px;
+    opacity:0;
+    transition:opacity .15s;
+  }
+  .msg-row:hover .msg-actions{ opacity:1; }
+  .msg-actions button{
+    background:none;
+    border:1px solid var(--border);
+    color:var(--text-dim);
+    font-size:11px;
+    padding:3px 9px;
+    border-radius:6px;
+    cursor:pointer;
+  }
+  .msg-actions button:hover{ background:#232324; color:var(--text); }
+
+  .typing{
+    display:inline-flex;
+    gap:4px;
+    padding-top:6px;
+  }
+  .typing span{
+    width:7px; height:7px;
+    background:var(--text-dim);
+    border-radius:50%;
+    animation:blink 1.2s infinite ease-in-out;
+  }
+  .typing span:nth-child(2){ animation-delay:.2s; }
+  .typing span:nth-child(3){ animation-delay:.4s; }
+  @keyframes blink{
+    0%,80%,100%{opacity:.25;}
+    40%{opacity:1;}
+  }
+
+  #welcome{
+    height:100%;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    color:var(--text-dim);
+    gap:14px;
+    padding:0 20px;
+  }
+  #welcome h2{ color:var(--text); font-size:26px; }
+  .suggestions{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+    margin-top:20px;
+    max-width:640px;
+    width:100%;
+  }
+  @media (max-width:600px){ .suggestions{ grid-template-columns:1fr; } }
+  .suggestion-card{
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:12px 14px;
+    font-size:13px;
+    cursor:pointer;
+    text-align:right;
+    transition:background .15s;
+  }
+  .suggestion-card:hover{ background:#232324; }
+
+  #inputArea{
+    padding:14px 15%;
+    border-top:1px solid var(--border);
+  }
+  @media (max-width:900px){ #inputArea{ padding:14px 4%; } }
+  .input-box{
+    display:flex;
+    align-items:flex-end;
+    gap:8px;
+    background:var(--bg-msg-user);
+    border:1px solid var(--border);
+    border-radius:16px;
+    padding:10px 12px;
+  }
+  #userInput{
+    flex:1;
+    background:transparent;
+    border:none;
+    outline:none;
+    color:var(--text);
+    font-size:15px;
+    resize:none;
+    max-height:180px;
+    font-family:inherit;
+    line-height:1.5;
+  }
+  #sendBtn{
+    background:var(--accent);
+    border:none;
+    color:#fff;
+    width:34px; height:34px;
+    border-radius:10px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
+    transition:background .15s;
+  }
+  #sendBtn:hover{ background:var(--accent-hover); }
+  #sendBtn:disabled{ background:#3a3a3c; cursor:not-allowed; }
+  .disclaimer{
+    text-align:center;
+    font-size:11px;
+    color:var(--text-dim);
+    margin-top:8px;
+  }
+
+  body.light{
+    --bg:#ffffff;
+    --bg-side:#f7f7f8;
+    --bg-msg-user:#f7f7f8;
+    --bg-msg-bot:#ffffff;
+    --border:#e5e5e6;
+    --text:#1a1a1a;
+    --text-dim:#6e6e73;
+  }
+
+  ::-webkit-scrollbar{ width:8px; }
+  ::-webkit-scrollbar-thumb{ background:#333335; border-radius:4px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <button class="new-chat-btn" onclick="newChat()">
+    <span>＋</span><span>محادثة جديدة</span>
+  </button>
+  <div id="history"></div>
+  <div class="sidebar-footer" id="sidebarFooter">مساعد ذكي حقيقي — بذاكرة دائمة 🧠</div>
+</div>
+
+<div id="main">
+  <div id="topbar">
+    <button id="toggleSidebar" onclick="toggleSidebar()">☰</button>
+    <h1>مساعدي الذكي</h1>
+    <button id="themeBtn" onclick="toggleTheme()">🌙 داكن</button>
+  </div>
+
+  <div id="chatWindow">
+    <div id="welcome">
+      <h2>👋 أهلاً بك</h2>
+      <p>اسألني أي شيء، أنا بفتكر كل محادثاتنا وبقدر أساعدك في البرمجة كمان:</p>
+      <div class="suggestions">
+        <div class="suggestion-card" onclick="quickSend('اكتب لي كود PHP بسيط لبوت تليجرام يرد بـ Hello World')">💻 اكتب كود بوت تليجرام بسيط</div>
+        <div class="suggestion-card" onclick="quickSend('احسب 25 * 4 + 10')">🧮 احسب 25 * 4 + 10</div>
+        <div class="suggestion-card" onclick="quickSend('أخبرني نكتة')">😄 أخبرني نكتة</div>
+        <div class="suggestion-card" onclick="quickSend('اقترح علي اسم مشروع')">💡 اقترح علي اسم مشروع</div>
+        <div class="suggestion-card" onclick="quickSend('اعطني اقتباس ملهم')">✨ اعطني اقتباس ملهم</div>
+        <div class="suggestion-card" onclick="quickSend('حجر')">✊ العب معايا حجر ورقة مقص</div>
+        <div class="suggestion-card" onclick="quickSend('اضرب لي نرد')">🎲 اضرب لي نرد</div>
+        <div class="suggestion-card" onclick="quickSend('مساعدة')">❓ إيه اللي تقدر تعمله؟</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="inputArea">
+    <div class="input-box">
+      <textarea id="userInput" rows="1" placeholder="اكتب رسالتك هنا..." onkeydown="handleKey(event)" oninput="autoGrow(this)"></textarea>
+      <button id="sendBtn" onclick="sendMessage()">↑</button>
+    </div>
+    <div class="disclaimer">مساعد ذكي حقيقي يتذكر معلوماتك وسياق محادثاتك، وقادر على البرمجة ومساعدتك في مهام صغيرة.</div>
+  </div>
+</div>
+
+<script>
+let chats = {};
+let currentChatId = null;
+let memoryNotes = [];      // حقائق دائمة عن المستخدم يتم تذكرها عبر كل الجلسات
+let rpsScore = { user:0, bot:0 };
+let dataLoaded = false;
+
+function uid(){ return 'c' + Date.now() + Math.random().toString(36).slice(2,7); }
+
+/* ---------------- التخزين الدائم (الذاكرة) ---------------- */
+
+async function saveState(){
+  try{
+    await window.storage.set('app_state', JSON.stringify({
+      chats, memoryNotes, rpsScore
+    }));
+  }catch(e){
+    console.error('تعذر حفظ الحالة:', e);
+  }
+}
+
+async function loadState(){
+  try{
+    const result = await window.storage.get('app_state');
+    if(result && result.value){
+      const data = JSON.parse(result.value);
+      chats = data.chats || {};
+      memoryNotes = data.memoryNotes || [];
+      rpsScore = data.rpsScore || { user:0, bot:0 };
+    }
+  }catch(e){
+    // أول مرة يفتح فيها التطبيق، لا توجد بيانات محفوظة بعد
+    chats = {};
+    memoryNotes = [];
+  }
+  dataLoaded = true;
+}
+
+/* ---------------- إدارة المحادثات ---------------- */
+
+function newChat(){
+  const id = uid();
+  chats[id] = { title: 'محادثة جديدة', messages: [] };
+  currentChatId = id;
+  renderHistory();
+  renderChatWindow();
+  saveState();
+}
+
+function deleteChat(id, e){
+  e.stopPropagation();
+  delete chats[id];
+  if(currentChatId === id){
+    const remaining = Object.keys(chats);
+    currentChatId = remaining.length ? remaining[remaining.length-1] : null;
+    if(!currentChatId){ newChat(); return; }
+  }
+  renderHistory();
+  renderChatWindow();
+  saveState();
+}
+
+function toggleSidebar(){
+  document.getElementById('sidebar').classList.toggle('hidden');
+}
+
+function toggleTheme(){
+  document.body.classList.toggle('light');
+  const btn = document.getElementById('themeBtn');
+  btn.textContent = document.body.classList.contains('light') ? '☀️ فاتح' : '🌙 داكن';
+}
+
+function autoGrow(el){
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 180) + 'px';
+}
+
+function handleKey(e){
+  if(e.key === 'Enter' && !e.shiftKey){
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function quickSend(text){
+  document.getElementById('userInput').value = text;
+  sendMessage();
+}
+
+function renderHistory(){
+  const box = document.getElementById('history');
+  box.innerHTML = '';
+  Object.keys(chats).reverse().forEach(id=>{
+    const div = document.createElement('div');
+    div.className = 'history-item' + (id===currentChatId ? ' active':'');
+    div.innerHTML = `<span class="title">${escapeHtml(chats[id].title)}</span><span class="del-btn" onclick="deleteChat('${id}', event)">✕</span>`;
+    div.onclick = ()=>{ currentChatId = id; renderHistory(); renderChatWindow(); };
+    box.appendChild(div);
+  });
+}
+
+function escapeHtml(str){
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+function renderChatWindow(){
+  const win = document.getElementById('chatWindow');
+  win.innerHTML = '';
+  const chat = chats[currentChatId];
+  if(!chat || chat.messages.length === 0){
+    win.innerHTML = `
+      <div id="welcome">
+        <h2>👋 أهلاً بك</h2>
+        <p>اسألني أي شيء، أنا بفتكر كل محادثاتنا وبقدر أساعدك في البرمجة كمان:</p>
+        <div class="suggestions">
+          <div class="suggestion-card" onclick="quickSend('اكتب لي كود PHP بسيط لبوت تليجرام يرد بـ Hello World')">💻 اكتب كود بوت تليجرام بسيط</div>
+          <div class="suggestion-card" onclick="quickSend('احسب 25 * 4 + 10')">🧮 احسب 25 * 4 + 10</div>
+          <div class="suggestion-card" onclick="quickSend('أخبرني نكتة')">😄 أخبرني نكتة</div>
+          <div class="suggestion-card" onclick="quickSend('اقترح علي اسم مشروع')">💡 اقترح علي اسم مشروع</div>
+          <div class="suggestion-card" onclick="quickSend('اعطني اقتباس ملهم')">✨ اعطني اقتباس ملهم</div>
+          <div class="suggestion-card" onclick="quickSend('حجر')">✊ العب معايا حجر ورقة مقص</div>
+          <div class="suggestion-card" onclick="quickSend('اضرب لي نرد')">🎲 اضرب لي نرد</div>
+          <div class="suggestion-card" onclick="quickSend('مساعدة')">❓ إيه اللي تقدر تعمله؟</div>
+        </div>
+      </div>`;
+    return;
+  }
+  chat.messages.forEach(m=> appendMessageDOM(m.role, m.text, false));
+  win.scrollTop = win.scrollHeight;
+}
+
+function appendMessageDOM(role, text, scroll=true){
+  const win = document.getElementById('chatWindow');
+  const welcome = document.getElementById('welcome');
+  if(welcome) welcome.remove();
+
+  const row = document.createElement('div');
+  row.className = 'msg-row ' + role;
+
+  const avatar = document.createElement('div');
+  avatar.className = 'avatar ' + role;
+  avatar.textContent = role === 'user' ? 'أنت' : 'AI';
+
+  const contentWrap = document.createElement('div');
+  contentWrap.style.flex = '1';
+
+  const content = document.createElement('div');
+  content.className = 'msg-content';
+  content.textContent = text;
+  contentWrap.appendChild(content);
+
+  if(role === 'bot'){
+    const actions = document.createElement('div');
+    actions.className = 'msg-actions';
+    actions.innerHTML = `<button onclick="copyText(this)">📋 نسخ</button>`;
+    contentWrap.appendChild(actions);
+  }
+
+  row.appendChild(avatar);
+  row.appendChild(contentWrap);
+  win.appendChild(row);
+
+  if(scroll) win.scrollTop = win.scrollHeight;
+  return content;
+}
+
+function copyText(btn){
+  const text = btn.closest('.msg-actions').previousElementSibling.textContent;
+  navigator.clipboard.writeText(text).then(()=>{
+    btn.textContent = '✓ تم النسخ';
+    setTimeout(()=> btn.textContent = '📋 نسخ', 1500);
+  });
+}
+
+/* ---------------- ردود سريعة محلية (بدون حاجة للـ API) ---------------- */
+
+function safeCalc(expr){
+  if(!/^[0-9+\-*/().\s%^]+$/.test(expr)) return null;
+  try{
+    const safeExpr = expr.replace(/\^/g, '**');
+    const result = Function('"use strict"; return (' + safeExpr + ')')();
+    if(typeof result === 'number' && isFinite(result)) return result;
+    return null;
+  }catch(e){ return null; }
+}
+
+const rpsChoices = ['حجر', 'ورقة', 'مقص'];
+function playRPS(userChoice){
+  const botChoice = rpsChoices[Math.floor(Math.random()*3)];
+  let result;
+  if(userChoice === botChoice){
+    result = 'تعادل! 🤝';
+  }else if(
+    (userChoice==='حجر' && botChoice==='مقص') ||
+    (userChoice==='ورقة' && botChoice==='حجر') ||
+    (userChoice==='مقص' && botChoice==='ورقة')
+  ){
+    result = 'فزت! 🎉';
+    rpsScore.user++;
+  }else{
+    result = 'خسرت! 😅';
+    rpsScore.bot++;
+  }
+  return `أنا اخترت: ${botChoice}\nأنت اخترت: ${userChoice}\n${result}\n\nالنتيجة الإجمالية — أنت: ${rpsScore.user} | أنا: ${rpsScore.bot}`;
+}
+
+function tryQuickReply(rawText){
+  const text = rawText.trim();
+  const lower = text.toLowerCase();
+
+  const rpsMatch = text.match(/^(حجر|ورقة|مقص)$/);
+  if(rpsMatch) return playRPS(rpsMatch[0]);
+
+  if(lower.includes('نرد') || lower.includes('زهر') || lower.includes('dice')){
+    const roll = Math.floor(Math.random()*6)+1;
+    return `🎲 رميت النرد... النتيجة: ${roll}`;
+  }
+
+  if(lower.includes('الساعة') || lower.includes('كم الوقت') || lower.includes('time now')){
+    const now = new Date();
+    return '⏰ الساعة الآن (حسب جهازك): ' + now.toLocaleTimeString('ar-EG');
+  }
+
+  if(lower.includes('التاريخ') || lower.includes('اليوم كام') || lower.includes('اي يوم')){
+    const now = new Date();
+    return '📅 تاريخ اليوم: ' + now.toLocaleDateString('ar-EG', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+  }
+
+  if(/^(احسب|calculate|كم ناتج)[\s:]/.test(lower) || /^[0-9+\-*/().\s%^]{3,}=?\??$/.test(text)){
+    const match = text.match(/[0-9+\-*/().\s%^]{3,}/);
+    if(match){
+      const result = safeCalc(match[0]);
+      if(result !== null) return `🧮 الناتج هو: ${result}`;
+    }
+  }
+
+  return null; // مفيش رد سريع مناسب، خليها تروح للذكاء الاصطناعي الحقيقي
+}
+
+/* ---------------- الاتصال الحقيقي بالذكاء الاصطناعي ---------------- */
+
+function buildSystemPrompt(){
+  const memoryBlock = memoryNotes.length
+    ? memoryNotes.map(f=>'- '+f).join('\n')
+    : '(لا توجد معلومات محفوظة عن المستخدم بعد)';
+
+  return `أنت "مساعدي الذكي"، مساعد ذكاء اصطناعي حقيقي وقوي جدًا، وخصوصًا في البرمجة (PHP، بوتات تيليجرام، JavaScript، Python، وقواعد البيانات مثل SQLite). تتحدث دائمًا باللهجة العربية أو الفصحى البسيطة حسب أسلوب المستخدم، وترد بثقة واحترافية.
+
+لديك ذاكرة دائمة تتراكم عبر كل المحادثات (حتى بعد إغلاق المتصفح). هذه هي المعلومات التي تعرفها عن المستخدم حتى الآن:
+${memoryBlock}
+
+قواعد صارمة يجب اتباعها دائمًا:
+1. ممنوع نهائيًا أن تقول عبارات مثل "لا أملك معلومات كافية" أو "أنا بوت بسيط بدون اتصال بالإنترنت" أو ما شابه. أنت نموذج ذكاء اصطناعي حقيقي متصل ومطّلع، فحاول دائمًا إعطاء إجابة مفيدة ومباشرة، وإذا كان السؤال غامضًا اسأل سؤال توضيح قصير مع تقديم أفضل تخمين ممكن في نفس الوقت.
+2. إذا طُلب منك كود أو حل تقني أو أداة صغيرة (سكربت، دالة، إصلاح كود)، اكتب كودًا كاملاً وجاهزًا للتشغيل مباشرة داخل code block، بدون كلام إضافي كثير، وبدون "..." أو أجزاء ناقصة.
+3. إذا ذكر المستخدم معلومة شخصية دائمة تستحق التذكر لاحقًا (مثل اسمه، مشروعه، تفضيلاته، تقنياته المفضلة، مشاكل يعمل عليها بشكل متكرر)، أضفها كسطر منفصل في **آخر** ردك بالضبط بهذا الشكل:
+[MEMORY]: نص المعلومة هنا
+يمكنك تكرار [MEMORY]: أكثر من مرة إذا وجدت أكثر من معلومة. لا تكتب [MEMORY] أبدًا إن لم تكن هناك معلومة جديدة تستحق الحفظ، ولا تكرر معلومة محفوظة أصلاً.
+4. اجعل ردودك مركّزة وعملية بدون حشو زائد.`;
+}
+
+async function callClaude(chat){
+  const apiMessages = chat.messages
+    .filter(m => m.role === 'user' || m.role === 'bot')
+    .map(m => ({ role: m.role === 'bot' ? 'assistant' : 'user', content: m.text }));
+
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-6",
+      max_tokens: 1000,
+      system: buildSystemPrompt(),
+      messages: apiMessages
+    })
+  });
+
+  if(!response.ok){
+    throw new Error('API request failed: ' + response.status);
+  }
+
+  const data = await response.json();
+  const textBlocks = (data.content || []).filter(b => b.type === 'text').map(b => b.text);
+  return textBlocks.join('\n').trim();
+}
+
+function extractMemoryUpdates(fullText){
+  const lines = fullText.split('\n');
+  const kept = [];
+  const newFacts = [];
+  for(const line of lines){
+    const m = line.match(/^\[MEMORY\]:\s*(.+)$/);
+    if(m){
+      const fact = m[1].trim();
+      if(fact && !memoryNotes.includes(fact)) newFacts.push(fact);
+    }else{
+      kept.push(line);
+    }
+  }
+  if(newFacts.length){
+    memoryNotes.push(...newFacts);
+    // نحافظ على آخر 60 معلومة بس عشان الذاكرة متفضلش تكبر بلا حدود
+    if(memoryNotes.length > 60) memoryNotes = memoryNotes.slice(-60);
+  }
+  return kept.join('\n').trim();
+}
+
+/* ---------------- إرسال واستقبال الرسائل ---------------- */
+
+function sendMessage(){
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if(!text) return;
+
+  if(!currentChatId) newChat();
+  const chat = chats[currentChatId];
+
+  chat.messages.push({role:'user', text});
+  if(chat.messages.length === 1){
+    chat.title = text.slice(0,28) + (text.length>28?'...':'');
+    renderHistory();
+  }
+
+  appendMessageDOM('user', text);
+  input.value = '';
+  input.style.height = 'auto';
+  saveState();
+
+  document.getElementById('sendBtn').disabled = true;
+
+  const win = document.getElementById('chatWindow');
+  const row = document.createElement('div');
+  row.className = 'msg-row bot';
+  row.innerHTML = `<div class="avatar bot">AI</div>
+    <div class="msg-content"><div class="typing"><span></span><span></span><span></span></div></div>`;
+  win.appendChild(row);
+  win.scrollTop = win.scrollHeight;
+
+  respondTo(text, chat, row);
+}
+
+async function respondTo(text, chat, loadingRow){
+  const quick = tryQuickReply(text);
+  try{
+    let replyText;
+    if(quick !== null){
+      replyText = quick;
+    }else{
+      const raw = await callClaude(chat);
+      replyText = extractMemoryUpdates(raw) || 'حصل عندي تعثر بسيط في صياغة الرد، ممكن تعيد السؤال بصيغة تانية؟';
+    }
+    loadingRow.remove();
+    chat.messages.push({role:'bot', text: replyText});
+    typeOut(replyText);
+    saveState();
+  }catch(e){
+    console.error(e);
+    loadingRow.remove();
+    const errText = 'حصل خطأ أثناء محاولة الاتصال، جرّب تبعت الرسالة تاني بعد شوية. 🙏';
+    chat.messages.push({role:'bot', text: errText});
+    typeOut(errText);
+    saveState();
+  }finally{
+    document.getElementById('sendBtn').disabled = false;
+  }
+}
+
+function typeOut(fullText){
+  const content = appendMessageDOM('bot', '');
+  let i = 0;
+  const win = document.getElementById('chatWindow');
+  const speed = fullText.length > 200 ? 5 : 16;
+  const interval = setInterval(()=>{
+    content.textContent += fullText[i];
+    i++;
+    win.scrollTop = win.scrollHeight;
+    if(i >= fullText.length) clearInterval(interval);
+  }, speed);
+}
+
+/* ---------------- بدء التطبيق ---------------- */
+
+async function initApp(){
+  await loadState();
+  const ids = Object.keys(chats);
+  if(ids.length){
+    currentChatId = ids[ids.length-1];
+    renderHistory();
+    renderChatWindow();
+  }else{
+    newChat();
+  }
+}
+
+initApp();
+</script>
+</body>
+</html>
